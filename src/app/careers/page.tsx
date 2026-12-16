@@ -1,0 +1,20 @@
+import Link from "next/link";
+import { textStyle } from "@/lib/typography";
+import { ArrowUpRight, HeartHandshake, Leaf, Sparkles } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
+import { ScrollHeader } from "@/components/scroll-header";
+import { getContactDefaults, getRecruitmentDefault, getSiteContent } from "@/lib/site-content";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Tuyển dụng" };
+export default async function CareersPage() {
+  const { content } = await getSiteContent();
+  const defaults = getContactDefaults();
+  const phone = content?.contact_phone || defaults.phone;
+  const email = content?.contact_email || "";
+  const recruitment = content?.recruitment || getRecruitmentDefault();
+  const blocks = recruitment ? recruitment.split(/\n\s*\n/).filter(Boolean) : [];
+  const numbers = [...new Set((recruitment.match(/\b0\d{3}[\s.-]*\d{3}[\s.-]*\d{3}\b/g) ?? []).map(value => value.replace(/\D/g, "")))];
+  return <main className="careers-page"><ScrollHeader className="site-header"><Link className="brand" href="/" aria-label="Elora - Trang chủ"><BrandLogo/></Link><nav className="careers-nav" aria-label="Điều hướng"><Link href="/">Trang chủ</Link><Link href="/services">Dịch vụ</Link><Link href="/#connect">Liên hệ</Link></nav><Link className="text-link" href="/">Về trang chủ</Link></ScrollHeader><section className="careers-hero"><div className="careers-hero-inner"><p className="home-kicker">CƠ HỘI TẠI ELORA</p><h1>Cùng nhau tạo nên<br/><em>những phút giây dịu dàng.</em></h1><p>Hành trình chăm sóc bắt đầu từ những con người tận tâm. Cùng Elora tạo nên trải nghiệm ý nghĩa cho mỗi vị khách.</p><a className="home-button" href="#opportunities">Khám phá cơ hội</a></div><span className="careers-hero-mark" aria-hidden="true">✳</span></section><section className="careers-values container"><div className="careers-section-heading"><p className="home-kicker">LÀM VIỆC TẠI ELORA</p><h2>Mỗi sự tận tâm<br/>đều có ý nghĩa.</h2></div><div className="careers-values-grid"><article><HeartHandshake size={25} strokeWidth={1.3}/><h3>Chăm sóc từ trái tim</h3><p>Cùng xây dựng những trải nghiệm chu đáo và gần gũi.</p></article><article><Leaf size={25} strokeWidth={1.3}/><h3>Môi trường thư thái</h3><p>Làm việc trong không gian đề cao sự cân bằng và tôn trọng.</p></article><article><Sparkles size={25} strokeWidth={1.3}/><h3>Cùng nhau phát triển</h3><p>Chia sẻ, học hỏi và hoàn thiện trong hành trình chăm sóc.</p></article></div></section><section className="careers-opportunities" id="opportunities"><div className="container careers-opportunities-inner"><div><p className="home-kicker">ĐỒNG HÀNH CÙNG ELORA</p><h2>Cơ hội dành cho bạn</h2><p>Khám phá thông tin tuyển dụng và liên hệ trực tiếp với chúng tôi.</p></div><div className="careers-opening"><span className="careers-opening-label">THÔNG TIN TUYỂN DỤNG</span>{blocks.length ? <div className="careers-recruitment">{blocks.map((block,index) => { const [heading,...lines] = block.split("\n"); return <section className="careers-recruitment-block" key={index}><h3><span style={textStyle(content?.typography, "recruitment")}>{heading}</span></h3>{lines.length > 0 && <p className="preserve-lines"><span style={textStyle(content?.typography, "recruitment")}>{lines.join("\n")}</span></p>}</section>; })}</div> : <p>Hiện tại Elora chưa cập nhật vị trí tuyển dụng. Vui lòng quay lại sau hoặc liên hệ để tìm hiểu thêm.</p>}<div className="careers-opening-contact">{numbers.length ? numbers.map(number => <a key={number} href={`https://zalo.me/${number}`} target="_blank" rel="noopener noreferrer">Zalo {number} <ArrowUpRight size={16}/></a>) : <>{phone && <a href={`tel:${phone.replace(/[^+\d]/g, "")}`}>Gọi {phone} <ArrowUpRight size={16}/></a>}{email && <a href={`mailto:${email}`}>Gửi email <ArrowUpRight size={16}/></a>}</>}</div></div></div></section><footer className="careers-footer"><Link href="/" className="brand" aria-label="Elora - Trang chủ"><BrandLogo/></Link><p>Cảm ơn bạn đã quan tâm đến Elora.</p><Link href="/#connect">Liên hệ với chúng tôi</Link></footer></main>;
+}
+

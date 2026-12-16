@@ -1,0 +1,30 @@
+import { redirect } from "next/navigation";
+import { CalendarDays, ChevronDown, Inbox, MessageSquareText } from "lucide-react";
+import { getAdminSession } from "@/lib/supabase/session";
+import { setBookingArchived } from "./actions";
+import { BookingActions } from "./booking-actions";
+import "./bookings.css";
+
+const labels: Record<string,string> = { PENDING:"Chờ xác nhận", CONFIRMED:"Đã xác nhận", CANCELLED:"Đã hủy", COMPLETED:"Đã hoàn thành" };
+const dateFormat = new Intl.DateTimeFormat("vi-VN", { day:"2-digit", month:"2-digit", year:"numeric", timeZone:"Asia/Ho_Chi_Minh" });
+const timeFormat = new Intl.DateTimeFormat("vi-VN", { hour:"2-digit", minute:"2-digit", timeZone:"Asia/Ho_Chi_Minh" });
+export default async function BookingsAdmin({ searchParams }: { searchParams: Promise<{ error?: string; success?: string }> }) {
+  const session = await getAdminSession(); if (!session) redirect("/login?error=permission");
+  const params = await searchParams;
+  const fields = "id,service_name,customer_name,phone,email,notes,requested_at,status,created_at";
+  const current = await session.client.from("booking_requests").select(`${fields},deleted_at`).eq("organization_id",session.organizationId).is("deleted_at",null).order("created_at",{ascending:false}).limit(200);
+  const missingArchive = current.error?.code === "42703" || current.error?.code === "PGRST204";
+  const fallback = missingArchive ? await session.client.from("booking_requests").select(fields).eq("organization_id",session.organizationId).order("created_at",{ascending:false}).limit(200) : null;
+  const data = (missingArchive ? fallback?.data : current.data) ?? [];
+  const error = missingArchive ? fallback?.error : current.error;
+  const deleted = !missingArchive && !current.error ? await session.client.from("booking_requests").select(fields).eq("organization_id",session.organizationId).not("deleted_at","is",null).order("deleted_at",{ascending:false}).limit(200) : null;
+return <div className="booking-admin"><div className="booking-admin-heading"><div><p className="booking-admin-kicker">VẬN HÀNH / LỊCH HẸN</p><h1>Yêu cầu đặt lịch</h1><p>Theo dõi và chăm sóc từng cuộc hẹn của khách hàng.</p></div><div className="booking-admin-heading-icon"><CalendarDays size={23}/></div></div>
+  {missingArchive && <p className="service-setup-hint">Cần chạy file 202612120004_booking_archive.sql trong Supabase SQL Editor để bật xóa và khôi phục lịch hẹn.</p>}{params.success && <p role="status" className="form-success">{params.success === "archived" ? "Đã chuyển lịch hẹn vào mục đã xóa." : params.success === "restored" ? "Đã khôi phục lịch hẹn." : "Đã cập nhật thành công."}</p>}{params.error && <p role="alert" className="form-error">Không cập nhật được. Vui lòng kiểm tra thông tin và thử lại.</p>}
+  {!error && <><div className="booking-section-heading"><div><h2>Danh sách yêu cầu</h2><p>Lịch hẹn mới nhất từ khách hàng · tối đa 200 yêu cầu</p></div><span>{data.length} lịch hẹn</span></div></>}
+  {error ? <p className="form-error">Không tải được lịch. Hãy kiểm tra cập nhật cơ sở dữ liệu và quyền truy cập.</p> : !data.length ? <div className="booking-empty"><Inbox size={26}/><h3>Chưa có yêu cầu đặt lịch</h3><p>Lịch hẹn mới sẽ xuất hiện tại đây.</p></div> : <section className="booking-table-card"><div className="admin-table-scroll" tabIndex={0} role="region" aria-label="Bảng yêu cầu đặt lịch"><table className="admin-table booking-admin-table"><thead><tr><th scope="col">Khách hàng</th><th scope="col">Dịch vụ</th><th scope="col">Thời gian mong muốn</th><th scope="col">Trạng thái</th><th scope="col">Ghi chú</th><th scope="col">Thao tác</th></tr></thead><tbody>{data.map(item => <tr key={item.id}><td data-label="Khách hàng"><div className="booking-customer"><span className="booking-avatar" aria-hidden="true">{Array.from(String(item.customer_name).trim())[0]?.toLocaleUpperCase("vi-VN") || "•"}</span><div><strong>{item.customer_name}</strong><span>{item.phone}</span>{item.email && <span>{item.email}</span>}</div></div></td><td data-label="Dịch vụ"><span className="booking-service-name">{item.service_name}</span></td><td data-label="Thời gian"><div className="booking-date"><strong>{dateFormat.format(new Date(item.requested_at))}</strong><span>{timeFormat.format(new Date(item.requested_at))}</span></div></td><td data-label="Trạng thái"><span className={`booking-status status-${item.status.toLowerCase()}`}><i/>{labels[item.status] ?? item.status}</span></td><td data-label="Ghi chú"><div className="booking-notes">{item.notes ? <><MessageSquareText size={15}/><span>{item.notes}</span></> : <span className="booking-note-empty">—</span>}</div></td><td data-label="Thao tác"><BookingActions item={item} canArchive={!missingArchive}/></td></tr>)}</tbody></table></div></section>}
+  {deleted?.error && <p className="form-error">Không tải được lịch hẹn đã xóa.</p>}{!!deleted?.data?.length && <details className="booking-archived"><summary><span className="booking-archived-icon"><Inbox size={18}/></span><span><strong>Lịch hẹn đã xóa</strong><small>Có thể khôi phục khi cần</small></span><b>{deleted.data.length}</b><ChevronDown size={17}/></summary><div className="admin-table-scroll"><table className="admin-table booking-admin-table"><thead><tr><th>Khách hàng</th><th>Dịch vụ</th><th>Thời gian mong muốn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{deleted.data.map(item => <tr key={item.id}><td data-label="Khách hàng"><strong>{item.customer_name}</strong><span className="table-subtext">{item.phone}</span></td><td data-label="Dịch vụ">{item.service_name}</td><td data-label="Thời gian">{dateFormat.format(new Date(item.requested_at))} · {timeFormat.format(new Date(item.requested_at))}</td><td data-label="Trạng thái">{labels[item.status] ?? item.status}</td><td data-label="Thao tác"><form action={setBookingArchived}><input type="hidden" name="id" value={item.id}/><input type="hidden" name="archive" value="0"/><button className="booking-restore">Khôi phục</button></form></td></tr>)}</tbody></table></div></details>}
+  </div>;
+}
+
+
+

@@ -12,7 +12,7 @@ export async function uploadMedia(form: FormData) {
   const file = form.get("image");
   const selectedOrg = process.env.NEXT_PUBLIC_WEBSITE_ORGANIZATION_ID;
   if (!selectedOrg || selectedOrg !== session.organizationId) redirect("/admin/content?error=organization");
-  if (!['home_hero', 'home_intro'].includes(placement) || !(file instanceof File) || file.size === 0 || file.size > 5 * 1024 * 1024 || alt.length > 200) redirect("/admin/content?error=invalid");
+  if (!['home_hero', 'home_hero_2', 'home_hero_3', 'home_intro', 'home_intro_2', 'home_intro_3'].includes(placement) || !(file instanceof File) || file.size === 0 || file.size > 5 * 1024 * 1024 || alt.length > 200) redirect("/admin/content?error=invalid");
   let bytes: Buffer;
   try {
     const input = Buffer.from(await file.arrayBuffer());
@@ -28,4 +28,15 @@ export async function uploadMedia(form: FormData) {
   revalidatePath("/");
   revalidatePath("/admin/content");
   redirect("/admin/content?success=1");
+}
+
+export async function removeMedia(form: FormData) {
+  const session = await getAdminSession();
+  if (!session) redirect("/login?error=permission");
+  const placement = String(form.get("placement") ?? "");
+  if (process.env.NEXT_PUBLIC_WEBSITE_ORGANIZATION_ID !== session.organizationId) redirect("/admin/content?error=organization");
+  if (!['home_hero', 'home_hero_2', 'home_hero_3', 'home_intro', 'home_intro_2', 'home_intro_3'].includes(placement)) redirect("/admin/content?error=invalid");
+  const { data, error } = await session.client.from("website_media").delete().eq("organization_id", session.organizationId).eq("placement", placement).select("placement").maybeSingle();
+  if (error || !data) redirect("/admin/content?error=remove");
+  revalidatePath("/"); revalidatePath("/admin/content"); redirect("/admin/content?success=removed");
 }
